@@ -145,6 +145,9 @@
 #endif
 
 #if SUPPORT_RPRAND_GENERATOR
+    #define RPRAND_CALLOC RL_CALLOC
+    #define RPRAND_FREE RL_FREE
+
     #define RPRAND_IMPLEMENTATION
     #include "external/rprand.h"
 #endif
@@ -386,6 +389,19 @@ typedef struct CoreData {
         unsigned int frameCounter;          // Frame counter (frames)
     } Time;
 } CoreData;
+
+//----------------------------------------------------------------------------------
+// Memory allocators
+//----------------------------------------------------------------------------------
+static void *DefaultMalloc(size_t size) { return malloc(size); }
+static void *DefaultCalloc(size_t count, size_t size) { return calloc(count, size); }
+static void *DefaultRealloc(void *ptr, size_t size) { return realloc(ptr, size); }
+static void DefaultFree(void *ptr) { free(ptr); }
+
+RLMallocCallback rlMallocFunc = DefaultMalloc;
+RLCallocCallback rlCallocFunc = DefaultCalloc;
+RLReallocCallback rlReallocFunc = DefaultRealloc;
+RLFreeCallback rlFreeFunc = DefaultFree;
 
 //----------------------------------------------------------------------------------
 // Global Variables Definition
@@ -1953,6 +1969,17 @@ void SetTraceLogCallback(TraceLogCallback callback)
 //----------------------------------------------------------------------------------
 // Module Functions Definition: Memory management
 //----------------------------------------------------------------------------------
+// Set memory allocators used internally by raylib and its libraries
+// WARNING: Must be called before any other raylib function, memory allocated
+// by one allocator must not be released by another one
+void SetCustomAllocators(RLMallocCallback mallocFunc, RLCallocCallback callocFunc, RLReallocCallback reallocFunc, RLFreeCallback freeFunc)
+{
+    rlMallocFunc = (mallocFunc != NULL)? mallocFunc : DefaultMalloc;
+    rlCallocFunc = (callocFunc != NULL)? callocFunc : DefaultCalloc;
+    rlReallocFunc = (reallocFunc != NULL)? reallocFunc : DefaultRealloc;
+    rlFreeFunc = (freeFunc != NULL)? freeFunc : DefaultFree;
+}
+
 // Internal memory allocator
 // NOTE: Initializes to zero by default
 void *MemAlloc(unsigned int size)

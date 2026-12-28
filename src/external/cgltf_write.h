@@ -1245,7 +1245,7 @@ static void cgltf_write_glb(FILE* file, const void* json_buf, const cgltf_size j
 cgltf_result cgltf_write_file(const cgltf_options* options, const char* path, const cgltf_data* data)
 {
 	cgltf_size expected = cgltf_write(options, NULL, 0, data);
-	char* buffer = (char*) malloc(expected);
+	char* buffer = (char*) CGLTF_MALLOC(expected);
 	cgltf_size actual = cgltf_write(options, buffer, expected, data);
 	if (expected != actual) {
 		fprintf(stderr, "Error: expected %zu bytes but wrote %zu bytes.\n", expected, actual);
@@ -1263,7 +1263,7 @@ cgltf_result cgltf_write_file(const cgltf_options* options, const char* path, co
 		fwrite(buffer, actual - 1, 1, file);
 	}
 	fclose(file);
-	free(buffer);
+	CGLTF_FREE(buffer);
 	return cgltf_result_success;
 }
 

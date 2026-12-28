@@ -1583,11 +1583,11 @@ mg_bool mg_supportsXInput(const GUID* guid) {
     if (GetRawInputDeviceList(NULL, &count, sizeof(RAWINPUTDEVICELIST)) != 0)
         return MG_FALSE;
 
-    list = (RAWINPUTDEVICELIST*)malloc(count * sizeof(RAWINPUTDEVICELIST));
+    list = (RAWINPUTDEVICELIST*)MG_ALLOC(count * sizeof(RAWINPUTDEVICELIST));
     MG_MEMSET(list, 0, count * sizeof(RAWINPUTDEVICELIST));
 
     if ((int)GetRawInputDeviceList(list, &count, sizeof(RAWINPUTDEVICELIST)) == -1) {
-        free(list);
+        MG_FREE(list);
         return MG_FALSE;
     }
 
@@ -1617,12 +1617,12 @@ mg_bool mg_supportsXInput(const GUID* guid) {
 
         name[sizeof(name) - 1] = '\0';
         if (strstr((char*)name, "IG_")) {
-            free(list);
+            MG_FREE(list);
             return MG_TRUE;
         }
     }
 
-    free(list);
+    MG_FREE(list);
     return MG_FALSE;
 }
 

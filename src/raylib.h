@@ -85,6 +85,7 @@
 #define RAYLIB_H
 
 #include <stdarg.h>     // Required for: va_list - Only used by TraceLogCallback
+#include <stddef.h>     // Required for: size_t - Used by memory allocator callbacks
 
 #define RAYLIB_VERSION_MAJOR 6
 #define RAYLIB_VERSION_MINOR 5
@@ -126,19 +127,20 @@
     #define RAD2DEG (180.0f/PI)
 #endif
 
-// Allow custom memory allocators
-// NOTE: Require recompiling raylib sources
+// Memory allocators used internally by raylib
+// NOTE: They default to the C standard library and can be replaced at runtime with SetCustomAllocators()
+// Defining any of these macros when compiling raylib still takes priority over the runtime allocator
 #ifndef RL_MALLOC
-    #define RL_MALLOC(sz)       malloc(sz)
+    #define RL_MALLOC(sz)       rlMallocFunc(sz)
 #endif
 #ifndef RL_CALLOC
-    #define RL_CALLOC(n,sz)     calloc(n,sz)
+    #define RL_CALLOC(n,sz)     rlCallocFunc(n,sz)
 #endif
 #ifndef RL_REALLOC
-    #define RL_REALLOC(ptr,sz)  realloc(ptr,sz)
+    #define RL_REALLOC(ptr,sz)  rlReallocFunc(ptr,sz)
 #endif
 #ifndef RL_FREE
-    #define RL_FREE(ptr)        free(ptr)
+    #define RL_FREE(ptr)        rlFreeFunc(ptr)
 #endif
 
 // NOTE: MSVC C++ compiler does not support compound literals (C99 feature)
@@ -964,6 +966,12 @@ typedef enum {
     NPATCH_THREE_PATCH_HORIZONTAL   // Npatch layout: 3x1 tiles
 } NPatchLayout;
 
+// Memory allocator callbacks, same semantics as malloc(), calloc(), realloc() and free()
+typedef void *(*RLMallocCallback)(size_t size);
+typedef void *(*RLCallocCallback)(size_t count, size_t size);
+typedef void *(*RLReallocCallback)(void *ptr, size_t size);
+typedef void (*RLFreeCallback)(void *ptr);
+
 // Callbacks to hook some internal functions
 // WARNING: These callbacks are intended for advanced users
 typedef void (*TraceLogCallback)(int logLevel, const char *text, va_list args); // Logging: Redirect trace log messages
@@ -1120,6 +1128,15 @@ RLAPI void OpenURL(const char *url);                            // Open URL with
 RLAPI void SetTraceLogLevel(int logLevel);                      // Set the current threshold (minimum) log level
 RLAPI void TraceLog(int logLevel, const char *text, ...);       // Show trace log messages (LOG_DEBUG, LOG_INFO, LOG_WARNING, LOG_ERROR...)
 RLAPI void SetTraceLogCallback(TraceLogCallback callback);      // Set custom trace log
+
+// Memory allocators
+// WARNING: SetCustomAllocators() must be called before any other raylib function,
+// allocators must be thread-safe (audio runs on its own thread), NULL keeps the default one
+RLAPI void SetCustomAllocators(RLMallocCallback mallocFunc, RLCallocCallback callocFunc, RLReallocCallback reallocFunc, RLFreeCallback freeFunc);
+extern RLAPI RLMallocCallback rlMallocFunc;                // Current allocator, used by RL_MALLOC()
+extern RLAPI RLCallocCallback rlCallocFunc;                // Current allocator, used by RL_CALLOC()
+extern RLAPI RLReallocCallback rlReallocFunc;              // Current allocator, used by RL_REALLOC()
+extern RLAPI RLFreeCallback rlFreeFunc;                    // Current allocator, used by RL_FREE()
 
 // Memory management, using internal allocators
 RLAPI void *MemAlloc(unsigned int size);                        // Internal memory allocator

@@ -140,6 +140,8 @@ extern "C" {
 
 // minigamepad used for gamepad support
 #define MG_MAX_GAMEPADS MAX_GAMEPADS // copy raylibs define into minigamepad
+#define MG_ALLOC RL_MALLOC
+#define MG_FREE RL_FREE
 #define MG_IMPLEMENTATION
 #include "../external/RGFW/deps/minigamepad.h"
 

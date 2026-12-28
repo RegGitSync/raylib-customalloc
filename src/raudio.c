@@ -211,7 +211,10 @@ typedef struct tagBITMAPINFOHEADER {
 #endif
 
 #if SUPPORT_FILEFORMAT_OGG
-    // TODO: Remap stb_vorbis malloc()/free() calls to RL_MALLOC/RL_FREE
+    #define STB_VORBIS_MALLOC RL_MALLOC
+    #define STB_VORBIS_REALLOC RL_REALLOC
+    #define STB_VORBIS_FREE RL_FREE
+
     #include "external/stb_vorbis.c"    // OGG loading functions
 #endif
 

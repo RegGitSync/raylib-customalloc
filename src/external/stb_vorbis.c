@@ -275,6 +275,13 @@ extern void stb_vorbis_flush_pushdata(stb_vorbis *f);
 #endif
 
 
+// Allow custom memory allocators
+#ifndef STB_VORBIS_MALLOC
+   #define STB_VORBIS_MALLOC(sz)      malloc(sz)
+   #define STB_VORBIS_REALLOC(p,sz)   realloc(p,sz)
+   #define STB_VORBIS_FREE(p)         free(p)
+#endif
+
 //////////   PULLING INPUT API
 
 #ifndef STB_VORBIS_NO_PULLDATA_API
@@ -969,13 +976,13 @@ static void *setup_malloc(vorb *f, int sz)
       f->setup_offset += sz;
       return p;
    }
-   return sz ? malloc(sz) : (void*)NULL;
+   return sz ? STB_VORBIS_MALLOC(sz) : (void*)NULL;
 }
 
 static void setup_free(vorb *f, void *p)
 {
    if (f->alloc.alloc_buffer) return; // do nothing; setup mem is a stack
-   free(p);
+   STB_VORBIS_FREE(p);
 }
 
 static void *setup_temp_malloc(vorb *f, int sz)
@@ -987,7 +994,7 @@ static void *setup_temp_malloc(vorb *f, int sz)
       f->temp_offset -= sz;
       return (char *) f->alloc.alloc_buffer + f->temp_offset;
    }
-   return sz ? malloc(sz) : (void*)NULL;
+   return sz ? STB_VORBIS_MALLOC(sz) : (void*)NULL;
 }
 
 static void setup_temp_free(vorb *f, void **_p, int sz)
@@ -998,7 +1005,7 @@ static void setup_temp_free(vorb *f, void **_p, int sz)
       f->temp_offset += (sz+7)&~7;
       return;
    }
-   free(p);
+   STB_VORBIS_FREE(p);
 }
 
 #define CRC32_POLY    0x04c11db7   // from spec
@@ -2339,7 +2346,7 @@ void inverse_mdct_slow(float *buffer, int n)
 {
    int i,j;
    int n2 = n >> 1;
-   float *x = (float *) malloc(sizeof(*x) * n2);
+   float *x = (float *) STB_VORBIS_MALLOC(sizeof(*x) * n2);
    memcpy(x, buffer, sizeof(*x) * n2);
    for (i=0; i < n; ++i) {
       float acc = 0;
@@ -2354,7 +2361,7 @@ void inverse_mdct_slow(float *buffer, int n)
          acc += x[j] * (float) cos(M_PI / 2 / n * (2 * i + 1 + n/2.0)*(2*j+1));
       buffer[i] = acc;
    }
-   free(x);
+   STB_VORBIS_FREE(x);
 }
 #elif 0
 // same as above, but just barely able to run in real time on modern machines
@@ -2363,7 +2370,7 @@ void inverse_mdct_slow(float *buffer, int n, vorb *f, int blocktype)
    float mcos[16384];
    int i,j;
    int n2 = n >> 1, nmask = (n << 2) -1;
-   float *x = (float *) malloc(sizeof(*x) * n2);
+   float *x = (float *) STB_VORBIS_MALLOC(sizeof(*x) * n2);
    memcpy(x, buffer, sizeof(*x) * n2);
    for (i=0; i < 4*n; ++i)
       mcos[i] = (float) cos(M_PI / 2 * i / n);
@@ -2374,7 +2381,7 @@ void inverse_mdct_slow(float *buffer, int n, vorb *f, int blocktype)
          acc += x[j] * mcos[(2 * i + 1 + n2)*(2*j+1) & nmask];
       buffer[i] = acc;
    }
-   free(x);
+   STB_VORBIS_FREE(x);
 }
 #elif 0
 // transform to use a slow dct-iv; this is STILL basically trivial,
@@ -5474,7 +5481,7 @@ int stb_vorbis_decode_filename(const char *filename, int *channels, int *sample_
       *sample_rate = v->sample_rate;
    offset = data_len = 0;
    total = limit;
-   data = (short *) malloc(total * sizeof(*data));
+   data = (short *) STB_VORBIS_MALLOC(total * sizeof(*data));
    if (data == NULL) {
       stb_vorbis_close(v);
       return -2;
@@ -5487,9 +5494,9 @@ int stb_vorbis_decode_filename(const char *filename, int *channels, int *sample_
       if (offset + limit > total) {
          short *data2;
          total *= 2;
-         data2 = (short *) realloc(data, total * sizeof(*data));
+         data2 = (short *) STB_VORBIS_REALLOC(data, total * sizeof(*data));
          if (data2 == NULL) {
-            free(data);
+            STB_VORBIS_FREE(data);
             stb_vorbis_close(v);
             return -2;
          }
@@ -5514,7 +5521,7 @@ int stb_vorbis_decode_memory(const uint8 *mem, int len, int *channels, int *samp
       *sample_rate = v->sample_rate;
    offset = data_len = 0;
    total = limit;
-   data = (short *) malloc(total * sizeof(*data));
+   data = (short *) STB_VORBIS_MALLOC(total * sizeof(*data));
    if (data == NULL) {
       stb_vorbis_close(v);
       return -2;
@@ -5527,9 +5534,9 @@ int stb_vorbis_decode_memory(const uint8 *mem, int len, int *channels, int *samp
       if (offset + limit > total) {
          short *data2;
          total *= 2;
-         data2 = (short *) realloc(data, total * sizeof(*data));
+         data2 = (short *) STB_VORBIS_REALLOC(data, total * sizeof(*data));
          if (data2 == NULL) {
-            free(data);
+            STB_VORBIS_FREE(data);
             stb_vorbis_close(v);
             return -2;
          }

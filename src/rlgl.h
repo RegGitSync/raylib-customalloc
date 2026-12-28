@@ -889,6 +889,9 @@ RLAPI void rlLoadDrawQuad(void);     // Load and draw a quad
     // in that case, functions are loaded from a custom glad for OpenGL ES 2.0
     // TODO: rlgl OpenGL ES 2.0 selection shouldn't depend on raylib platform macros, a specific GLAD shouldn't be neither required
     #if defined(PLATFORM_DESKTOP_GLFW) || defined(PLATFORM_DESKTOP_SDL)
+        #define GLAD_MALLOC RL_MALLOC
+        #define GLAD_FREE RL_FREE
+
         #define GLAD_GLES2_IMPLEMENTATION
         #include "external/glad_gles2.h"
     #else
