@@ -53,6 +53,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <shellapi.h>
 #include <dbt.h>
 
 #undef CloseWindow      // raylib symbol collision
@@ -219,8 +220,6 @@ typedef struct {
 
     char *clipboardText;
 } PlatformData;
-
-typedef HANDLE HDROP;
 
 // Define WGL function pointer types (no wglext.h needed)
 typedef HGLRC (WINAPI *PFNWGLCREATECONTEXTATTRIBSARBPROC)(HDC, HGLRC, const int *);
@@ -647,9 +646,14 @@ static UINT GetDpiForWindowCompat(HWND hwnd)
 
     if (result == 0)
     {
-        // If running on older versions of Windows or if the modern API calls fail: fallback to system-wide DPI
-        // We can call GetDC without a corresponding ReleaseDC because the window was created with CS_OWNDC
-        result = GetDeviceCaps(GetDC(hwnd), LOGPIXELSX);
+        // Fallback to system-wide DPI
+        HDC dc = GetDC(hwnd);
+        if (dc != NULL)
+        {
+            result = GetDeviceCaps(dc, LOGPIXELSX);
+            ReleaseDC(hwnd, dc);
+        }
+        if (result == 0) result = 96;
     }
 
     return result;
@@ -814,6 +818,9 @@ static SIZE CalcWindowSize(UINT dpi, SIZE clientSize, DWORD style)
 // NOTE: Returns true if the window size was updated, false otherwise
 static bool UpdateWindowSize(int mode, HWND hwnd, int width, int height, unsigned flags)
 {
+    static bool updatingWindowSize = false;
+    if (updatingWindowSize) return false;
+
     if (flags & FLAG_WINDOW_MINIMIZED) return false;
 
     if (flags & FLAG_WINDOW_MAXIMIZED)
@@ -837,6 +844,7 @@ static bool UpdateWindowSize(int mode, HWND hwnd, int width, int height, unsigne
             ((windowRect.right - windowRect.left) == (info.rcMonitor.right - info.rcMonitor.left)) &&
             ((windowRect.bottom - windowRect.top) == (info.rcMonitor.bottom - info.rcMonitor.top))) return false;
 
+        updatingWindowSize = true;
         if (!SetWindowPos(hwnd, HWND_TOP,
             info.rcMonitor.left, info.rcMonitor.top,
             info.rcMonitor.right - info.rcMonitor.left,
@@ -845,6 +853,7 @@ static bool UpdateWindowSize(int mode, HWND hwnd, int width, int height, unsigne
         {
             TRACELOG(LOG_ERROR, "WIN32: Failed to set window position [ERROR: %lu]", GetLastError());
         }
+        updatingWindowSize = false;
 
         return true;
     }
@@ -852,7 +861,7 @@ static bool UpdateWindowSize(int mode, HWND hwnd, int width, int height, unsigne
     // Get size in pixels from points, considering high-dpi
     UINT dpi = GetDpiForWindowCompat(hwnd);
     float dpiScale = ((float)dpi)/96.0f;
-    bool dpiScaling = flags & FLAG_WINDOW_HIGHDPI;
+    bool dpiScaling = (flags & FLAG_WINDOW_HIGHDPI) != 0;
     SIZE desiredSize = {
         .cx = dpiScaling? (int)roundf((float)width*dpiScale) : width,
         .cy = dpiScaling? (int)roundf((float)height*dpiScale) : height
@@ -863,8 +872,9 @@ static bool UpdateWindowSize(int mode, HWND hwnd, int width, int height, unsigne
     GetClientRect(hwnd, &rect);
     SIZE clientSize = { rect.right, rect.bottom };
 
-    // If client size is alread desired size, no need to update
-    if ((clientSize.cx == desiredSize.cx) && (clientSize.cy == desiredSize.cy)) return false;
+    // If client size is already desired size (or within 1px under fractional DPI scaling), no need to update
+    int tolerance = dpiScaling? 1 : 0;
+    if ((abs(clientSize.cx - desiredSize.cx) <= tolerance) && (abs(clientSize.cy - desiredSize.cy) <= tolerance)) return false;
 
     TRACELOG(LOG_INFO, "WIN32: Restoring client size from [%dx%d] to [%dx%d] (dpi:%lu dpiScaling:%d app:%ix%i)",
         clientSize.cx, clientSize.cy, desiredSize.cx, desiredSize.cy, dpi, dpiScaling, width, height);
@@ -895,7 +905,9 @@ static bool UpdateWindowSize(int mode, HWND hwnd, int width, int height, unsigne
     else swpFlags |= SWP_NOMOVE;
 
     // WARNING: This code must be called after swInit() has been called, after InitPlatform() in [rcore]
-    SetWindowPos(hwnd, NULL, windowPos.x, windowPos.y, windowSize.cx, windowSize.cy, SWP_NOMOVE | SWP_NOZORDER);
+    updatingWindowSize = true;
+    SetWindowPos(hwnd, NULL, windowPos.x, windowPos.y, windowSize.cx, windowSize.cy, swpFlags);
+    updatingWindowSize = false;
 
     return true;
 }
